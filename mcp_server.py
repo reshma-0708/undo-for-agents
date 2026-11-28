@@ -4,6 +4,7 @@ import secrets
 import threading
 
 from mcp.server.fastmcp import FastMCP
+from starlette.responses import PlainTextResponse
 
 import scenario
 
@@ -16,7 +17,9 @@ mcp = FastMCP(
 LOCK = threading.RLock()
 STATE = {"gw": scenario.make_gateway("none")}
 
-
+@mcp.custom_route("/", methods=["GET"])
+async def health(request):
+    return PlainTextResponse("ok")
 def gw():
     return STATE["gw"]
 
