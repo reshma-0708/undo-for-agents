@@ -142,7 +142,7 @@ def rollback_agent(agent: str) -> dict:
 
 @mcp.tool()
 def release_agent(agent: str) -> dict:
-    """Let a quarantined agent back in.     """Let a quarantined agent back in. Its earlier changes stay undone.""". Its earlier changes stay undone."""
+    """Let a quarantined agent back in. Its earlier changes stay undone."""
     with LOCK:
         g = gw()
         if agent not in g.agents:
