@@ -103,7 +103,8 @@ def get_system_health() -> dict:
             "agents_watch": counts["watch"],
             "agents_quarantined": counts["quarantined"],
             "payments_held": sum(1 for i in g.escrow if i["state"] == "held"),
-            "payments_released": sum(1 for i in g.escrow if i["state"] == "released"),
+            "payments_released": sum(1 for i in g.escrow if i["state"] == "released" and i["tool"] == "payment.send"),
+            "emails_released": sum(1 for i in g.escrow if i["state"] == "released" and i["tool"] == "email.send"),
             "incidents": len(g.incidents),
         }
 
