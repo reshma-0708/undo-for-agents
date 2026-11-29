@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Undo for Agents</title>
+<style>
+  :root{
+    --bg:#e8edf1; --panel:#ffffff; --ink:#12202b; --muted:#5b6b78; --line:#d3dce3;
+    --ok:#0b7285; --ok-bg:#dff3f5; --warn:#a15c07; --warn-bg:#fbeccb; --bad:#b42318; --bad-bg:#fde2df; --idle:#8a98a4;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+  header{padding:18px 24px 12px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+  h1{font-size:22px;margin:0;font-weight:650;letter-spacing:-.01em}
+  header p{margin:2px 0 0;color:var(--muted);font-size:14px}
+  .controls{display:flex;flex-wrap:wrap;gap:8px}
+  button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:7px 12px;border-radius:6px;cursor:pointer}
+  button:hover{border-color:var(--ink)} button:focus-visible{outline:3px solid var(--ok);outline-offset:1px}
+  button.fault{border-color:#e4b7b2;background:#fff7f6} button.go{background:var(--ink);color:#fff;border-color:var(--ink)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  main{display:grid;grid-template-columns:minmax(280px,360px) 1fr;gap:16px;padding:0 24px 32px;align-items:start}
+  @media(max-width:900px){main{grid-template-columns:1fr}}
+  section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:16px}
+  h2{font-size:15px;margin:0 0 10px;font-weight:650}
+  .agent{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+  .agent:first-of-type{border-top:0}
+  .agent small{display:block;color:var(--muted);font-size:12.5px;max-width:230px}
+  .pill{font-size:12.5px;padding:2px 9px;border-radius:99px;white-space:nowrap}
+  .active{background:var(--ok-bg);color:#075563}.watch{background:var(--warn-bg);color:var(--warn)}.quarantined{background:var(--bad-bg);color:var(--bad)}
+  .timers{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+  .timers div{background:var(--bg);border-radius:6px;padding:8px 10px}
+  .timers b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+  .timers span{font-size:12.5px;color:var(--muted)}
+  .verdict{padding:10px 12px;border-radius:6px;font-weight:600}
+  .verdict.good{background:var(--ok-bg);color:#075563}.verdict.badv{background:var(--bad-bg);color:var(--bad)}.verdict.idle{background:var(--bg);color:var(--muted);font-weight:400}
+  .tape{max-height:560px;overflow:auto;border:1px solid var(--line);border-radius:6px}
+  table{border-collapse:collapse;width:100%;font-size:13.5px}
+  th{position:sticky;top:0;background:#f4f7f9;text-align:left;font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
+  td{padding:5px 8px;border-top:1px solid var(--line);vertical-align:top;font-variant-numeric:tabular-nums}
+  tr.row td:first-child{border-left:4px solid var(--ok)}
+  tr.row.reverted td:first-child,tr.row.blocked td:first-child,tr.row.cancelled td:first-child{border-left-color:var(--bad)}
+  tr.row.tainted td:first-child,tr.row.superseded td:first-child{border-left-color:var(--warn)}
+  tr.row.reverted td:not(:first-child),tr.row.superseded td:not(:first-child),tr.row.cancelled td:not(:first-child){color:var(--muted);text-decoration:line-through}
+  tr.event td{background:#f7f9fa;color:var(--muted);font-size:13px}
+  tr.event.q td{background:var(--bad-bg);color:var(--bad)}
+  .flag{display:inline-block;font-size:12px;padding:0 6px;border-radius:4px;background:var(--bad-bg);color:var(--bad);margin-right:4px}
+  .flag.medium{background:var(--warn-bg);color:var(--warn)}
+  .tag{font-size:12px;color:var(--muted)}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:900px){.cols{grid-template-columns:1fr}}
+  ul{margin:0;padding-left:18px} li{margin:2px 0;font-size:13.5px}
+  input{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;width:min(100%,260px)}
+  .mono{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+  .chain.ok{color:#075563}.chain.bad{color:var(--bad);font-weight:600}
+  @media (prefers-reduced-motion:no-preference){tr.row{animation:in .25s ease-out}@keyframes in{from{opacity:0}to{opacity:1}}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Undo for Agents</h1>
+    <p>A gateway in front of the agent network: trace, quarantine, reverse only the damage.</p>
+  </div>
+  <div class="controls">
+    <button class="go" data-run="none">Clean run</button>
+    <button class="fault" data-run="corrupt">Fault 1: corrupted record</button>
+    <button class="fault" data-run="inject">Fault 2: hidden instruction</button>
+    <button class="fault" data-run="runaway">Fault 3: runaway spend</button>
+    <button id="reset">Reset</button>
+    <button id="reset-inject" title="Empty database, but one invoice PDF hides an instruction. Use before running the LLM agent.">Reset with trap document</button>
+  </div>
+</header>
+<main>
+  <div>
+    <section><h2>Agents</h2><div id="agents"></div></section>
+    <section>
+      <h2>Incident timers</h2>
+      <div id="incident" class="verdict idle">No incident yet. Run a fault.</div>
+      <div class="timers">
+        <div><b id="t-detect">-</b><span>to detect</span></div>
+        <div><b id="t-contain">-</b><span>to contain</span></div>
+        <div><b id="t-recover">-</b><span>to recover</span></div>
+      </div>
+      <p id="counts" class="tag"></p>
+    </section>
+    <section>
+      <h2>Healthy work survived?</h2>
+      <div id="verdict" class="verdict idle">Compared with a clean run once a run finishes.</div>
+      <ul id="diff"></ul>
+    </section>
+    <section>
+      <h2>Ask any record to explain itself</h2>
+      <input id="key" value="invoice:INV-4413" aria-label="Record key">
+      <button id="explain">Explain</button>
+      <ul id="explained"></ul>
+    </section>
+  </div>
+  <div>
+    <section>
+      <h2>Ledger <span id="chain" class="chain tag"></span>
+        <button id="tamper" style="float:right;padding:3px 9px;font-size:13px">Tamper with entry 3</button></h2>
+      <div class="tape"><table>
+        <thead><tr><th>#</th><th>Agent</th><th>Action</th><th>Source</th><th>Monitor</th><th>State</th></tr></thead>
+        <tbody id="ledger"></tbody>
+      </table></div>
+    </section>
+    <div class="cols">
+      <section><h2>Left the building (payments, emails)</h2><ul id="exec"></ul><p class="tag" id="held"></p></section>
+      <section><h2>Shared database now</h2><ul id="store" class="mono"></ul></section>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ms = v => v == null ? '-' : (v < 1 ? '<1 ms' : v < 1000 ? Math.round(v) + ' ms' : (v/1000).toFixed(2) + ' s');
+const post = (u, b) => fetch(u, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(b||{})});
+
+function summary(e){
+  const a = e.args || {};
+  if (e.tool === 'db.write') return esc(a.key) + ' = ' + esc(JSON.stringify(a.value).slice(0,60));
+  if (e.tool === 'payment.send') return 'pay ' + esc(a.payee) + ' INR ' + Number(a.amount).toLocaleString() + ' (' + esc(a.ref) + ')';
+  if (e.tool === 'email.send') return 'email ' + esc(a.to);
+  return esc(e.tool);
+}
+function row(e, st){
+  if (e.kind === 'event'){
+    const t = e.type, q = t === 'quarantine' ? ' q' : '';
+    const info = t === 'quarantine' ? esc(e.agent) + ' quarantined: ' + esc(e.reason)
+      : t === 'revert' ? esc(e.agent) + ' write #' + e.target + ' reversed'
+      : t === 'taint' ? 'step #' + e.target + ' (' + esc(e.agent) + ') used bad data: re-running'
+      : t === 'replay' ? 'step #' + e.target + ' replayed on corrected data'
+      : t === 'cancel' ? 'held #' + e.target + ' cancelled (' + esc(e.reason) + ')'
+      : t === 'release' ? 'held #' + e.target + ' released'
+      : t === 'replacement' ? esc(e.agent) + ' started to replace ' + esc(e.replaces)
+      : t === 'recovered' ? 'recovery complete' : esc(t);
+    return `<tr class="event${q}"><td>${e.seq}</td><td colspan="5">${info}</td></tr>`;
+  }
+  const state = e.outcome === 'blocked' ? 'blocked' : (st[e.seq] || (e.outcome === 'held' ? 'held' : 'applied'));
+  const flags = (e.flags||[]).map(f => `<span class="flag ${f.severity}" title="${esc(f.detail)}">${esc(f.rule)}</span>`).join('');
+  const cls = ['blocked','reverted','tainted','superseded','cancelled'].includes(state) ? state : '';
+  return `<tr class="row ${cls}"><td>${e.seq}</td><td>${esc(e.agent)}</td><td>${summary(e)}</td>
+    <td class="tag">${esc(e.instruction.source)}</td><td>${flags || '<span class="tag">clean</span>'}</td><td>${state}</td></tr>`;
+}
+
+async function refresh(){
+  const s = await (await fetch('/api/state')).json();
+  document.querySelectorAll('[data-run],#reset,#reset-inject').forEach(b => b.disabled = s.running);
+  $('agents').innerHTML = s.agents.map(a => `<div class="agent"><div><b>${esc(a.name)}</b>
+    ${a.reason ? `<small>${esc(a.reason)}</small>` : a.replaces ? `<small>replaces ${esc(a.replaces)}</small>` : ''}</div>
+    <span class="pill ${a.status}">${a.status}</span></div>`).join('') || '<span class="tag">No agents yet.</span>';
+
+  $('ledger').innerHTML = s.ledger.map(e => row(e, s.status)).join('');
+  const tape = document.querySelector('.tape'); if (s.running) tape.scrollTop = tape.scrollHeight;
+  $('chain').textContent = s.chain.ok ? 'hash chain verified' : 'TAMPERING DETECTED at entry ' + s.chain.bad_seq;
+  $('chain').className = 'chain tag ' + (s.chain.ok ? 'ok' : 'bad');
+
+  const i = s.incidents[0];
+  if (i){
+    $('incident').className = 'verdict ' + (i.recover_ts ? 'good' : 'badv');
+    $('incident').textContent = (i.recover_ts ? 'Recovered. ' : 'Containing. ') + i.agent + ' quarantined by rule: ' + i.rule;
+    $('t-detect').textContent = ms((i.detect_ts - i.fault_ts) * 1000);
+    $('t-contain').textContent = ms((i.contain_ts - i.detect_ts) * 1000);
+    $('t-recover').textContent = i.recover_ts ? ms((i.recover_ts - i.contain_ts) * 1000) : '-';
+    $('counts').textContent = `${i.reverted.length} writes reversed, ${i.cancelled.length} held effects cancelled, ${i.tainted.length} downstream steps tainted, ${i.replayed.length} replayed${i.manual.length ? ', ' + i.manual.length + ' need a human' : ''}.`;
+  } else {
+    $('incident').className = 'verdict idle'; $('incident').textContent = 'No incident yet. Run a fault.';
+    ['detect','contain','recover'].forEach(k => $('t-' + k).textContent = '-'); $('counts').textContent = '';
+  }
+  if (s.done && s.diff){
+    $('verdict').className = 'verdict badv'; $('verdict').textContent = 'Differs from the clean run:';
+    $('diff').innerHTML = s.diff.map(d => '<li>' + esc(d) + '</li>').join('');
+  } else if (s.done){
+    $('verdict').className = 'verdict good'; $('verdict').textContent = s.fault === 'none' ? 'Clean run. No false alarms.' : 'Final state identical to the clean run. Every healthy result survived.';
+    $('diff').innerHTML = '';
+  } else { $('verdict').className = 'verdict idle'; $('verdict').textContent = s.running ? 'Run in progress...' : 'Compared with a clean run once a run finishes.'; $('diff').innerHTML = ''; }
+
+  $('exec').innerHTML = s.executed.map(x => '<li>' + (x.tool === 'payment.send'
+    ? 'Paid ' + esc(x.args.payee) + ' INR ' + Number(x.args.amount).toLocaleString() + ' (' + esc(x.args.ref) + ')'
+    : 'Emailed ' + esc(x.args.to) + ': ' + esc(x.args.body)) + '</li>').join('') || '<li class="tag">Nothing has left yet.</li>';
+  const held = s.escrow.filter(x => x.state === 'held').length, canc = s.escrow.filter(x => x.state === 'cancelled').length;
+  $('held').textContent = `${held} held in escrow, ${canc} cancelled before release.`;
+  $('store').innerHTML = Object.entries(s.store).map(([k,v]) => `<li>${esc(k)}: ${esc(JSON.stringify(v))}</li>`).join('');
+}
+
+document.querySelectorAll('[data-run]').forEach(b => b.onclick = () => post('/api/run', {fault: b.dataset.run}));
+$('reset').onclick = () => post('/api/reset');
+$('reset-inject').onclick = () => post('/api/reset', {fault: 'inject'});
+$('tamper').onclick = () => post('/api/tamper', {seq: 3});
+$('explain').onclick = async () => {
+  const r = await (await fetch('/api/explain?key=' + encodeURIComponent($('key').value))).json();
+  $('explained').innerHTML = r.lines.map(l => '<li>' + esc(l) + '</li>').join('');
+};
+refresh(); setInterval(refresh, 400);
+</script>
+</body>
+</html>
