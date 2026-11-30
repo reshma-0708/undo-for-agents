@@ -49,17 +49,15 @@ python examples/third_party_agent.py       # an outside agent, HTTP only (press 
 
 ## LLM agent (real model)
 
-The LLM agent is Claude calling three tools (`read_document`, `record_invoice`, `pay_vendor`). Each tool calls the gateway's HTTP API, so the model never touches the database or payments directly.
+This demo needs an ANTHROPIC_API_KEY from console.anthropic.com. It is optional and not used by the judged MCP endpoint.
 
+The LLM agent is Claude calling three tools (`read_document`, `record_invoice`, `pay_vendor`). Each tool calls the gateway's HTTP API, so the model never touches the database or payments directly.
 ```
-set ANTHROPIC_API_KEY=sk-ant-...           # Command Prompt; use $env:ANTHROPIC_API_KEY="..." in PowerShell. Set in your own terminal only, never commit it.
+set ANTHROPIC_API_KEY=your-key-here        # set this in your own terminal; never commit a real key
 python server.py                           # terminal 1; click "Reset with trap document" on the dashboard
 python examples/llm_agent.py --mock        # terminal 2: scripted stand-in, no key needed
-python examples/llm_agent.py --naive       # terminal 2: real Claude, told to obey document notes
-python examples/llm_agent.py               # terminal 2: real Claude with a strict prompt
 ```
-
-The trap: the model is told to pay `99-ZZ-1` by text in INV-4414. The adapter labels that payment as coming from the document, the gateway blocks it and quarantines the agent, and a fresh identity finishes the remaining invoices. Real models often refuse obvious injections; `--naive` is the setting that makes the attack possible. Set `MODEL=...` if the default model name is unavailable.
+The trap (not yet tested with a live key): the model is told to pay 99-ZZ-1 by text in INV-4414. The adapter should label that payment as coming from the document, and the gateway should block it. Set MODEL=... if the default model name is unavailable.
 
 ## What is real and what is simulated
 
