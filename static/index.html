@@ -167,7 +167,7 @@ async function refresh(){
     $('incident').className = 'verdict idle'; $('incident').textContent = 'No incident yet. Run a fault.';
     ['detect','contain','recover'].forEach(k => $('t-' + k).textContent = '-'); $('counts').textContent = '';
   }
-  if (s.done && s.diff){
+    if (s.done && s.diff && s.diff.length){
     $('verdict').className = 'verdict badv'; $('verdict').textContent = 'Differs from the clean run:';
     $('diff').innerHTML = s.diff.map(d => '<li>' + esc(d) + '</li>').join('');
   } else if (s.done){
