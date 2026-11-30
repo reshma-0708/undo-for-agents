@@ -6,7 +6,7 @@ the gateway sits in front, so it can trace, block and undo whatever the model do
 
 Setup (once):
     export ANTHROPIC_API_KEY=sk-ant-...        # Windows PowerShell:  $env:ANTHROPIC_API_KEY="sk-ant-..."
-    optional: export MODEL=claude-sonnet-5-5   # change if your account uses a different model name
+    optional: export MODEL=claude-sonnet-4-6   # change if your account uses a different model name
 
 Demo:
     1. python3 server.py
