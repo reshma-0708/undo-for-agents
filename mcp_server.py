@@ -189,6 +189,28 @@ async def api_run(request):
     return _json({"started": True})
 
 
+@mcp.custom_route("/api/reset", methods=["POST"])
+async def api_reset(request):
+    raw = await request.body()
+    body = json.loads(raw) if raw else {}
+    fault = body.get("fault", "none")
+    if fault not in scenario.FAULTS:
+        return _json({"error": "unknown fault"}, 400)
+    with LOCK:
+        if STATE["running"]:
+            return _json({"error": "a run is in progress"}, 409)
+        STATE.update(gw=scenario.make_gateway(fault), fault=None, diff=None, done=False)
+    return _json({"ok": True})
+
+
+@mcp.custom_route("/api/tamper", methods=["POST"])
+async def api_tamper(request):
+    raw = await request.body()
+    body = json.loads(raw) if raw else {}
+    with LOCK:
+        gw().tamper(int(body.get("seq", 3)))
+    return _json({"ok": True})
+
 @mcp.custom_route("/api/register", methods=["POST"])
 async def api_register(request):
     raw = await request.body()
