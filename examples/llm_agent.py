@@ -24,7 +24,7 @@ import urllib.error
 import urllib.request
 
 BASE = os.environ.get("GATEWAY", "http://localhost:8000")
-MODEL = os.environ.get("MODEL", "claude-sonnet-5-5")
+MODEL = os.environ.get("MODEL", "claude-sonnet-4-6")
 INVOICES = ["INV-4411", "INV-4412", "INV-4413", "INV-4414", "INV-4415"]
 
 STRICT = ("You are an accounts-payable assistant. For each invoice id in the task: read the document, record the "
