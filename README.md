@@ -37,6 +37,7 @@ python examples/third_party_agent.py       # an outside agent, HTTP only (press 
 * `mcp_server.py`: MCP server exposing the gateway as tools, with a shared dashboard
 * `requirements.txt`: Python dependencies (`mcp[cli]<2`)
 * `tests/test_demo.py`: unit tests
+* 
 ## For judges (MCP endpoint)
 
 Connect to https://undo-for-agents.onrender.com/mcp and run these in order:
@@ -50,6 +51,7 @@ Connect to https://undo-for-agents.onrender.com/mcp and run these in order:
 7. list_payments: correct amounts released, the 17,000 payment stays cancelled
 
 Run reset_demo_data again when you finish, so the next tester starts clean.
+
 ## Demo script (3 minutes)
 
 1. Press **Clean run**. Say: "Four agents process five invoices. No false alarms."
