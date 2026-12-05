@@ -8,7 +8,7 @@ A gateway that sits in front of an agent network. Every read and tool call passe
 * delayed effects (payments, emails) wait in escrow until the monitor has had its look,
 * a rogue agent is quarantined and only its damage is reversed; any healthy step that consumed its output is re-run on corrected data.
 
-Pure Python 3 standard library for the core. The LLM demo needs an `ANTHROPIC_API_KEY` (see the LLM agent section).
+Pure Python 3 standard library for the core. The core demo and the MCP server need no API key. The key is only needed for the optional LLM example (see the LLM agent section).
 
 ## Live MCP Endpoint
 
@@ -17,6 +17,7 @@ https://undo-for-agents.onrender.com/mcp
 Connect any MCP-capable AI assistant to this URL (Streamable HTTP, no login needed).
 
 ## Run it
+The public endpoint above is already live. You only need to run anything locally for development.
 
 ```
 python server.py                           # dashboard and HTTP API at http://localhost:8000
